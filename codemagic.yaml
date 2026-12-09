@@ -1,0 +1,61 @@
+# Compilation de l'application iOS Faîtage dans le nuage (Codemagic).
+# Aucun Mac nécessaire : Codemagic compile sur ses propres Mac, signe l'app avec
+# votre compte Apple, et l'envoie sur TestFlight puis l'App Store.
+#
+# Avant le premier lancement, dans Codemagic :
+#   1. Connectez ce dépôt (GitHub).
+#   2. Teams > Integrations > App Store Connect : ajoutez une clé API App Store
+#      Connect et nommez-la exactement "Faitage ASC Key".
+#   3. Remplacez APP_STORE_APPLE_ID ci-dessous par l'« Apple ID » numérique de
+#      l'app (visible dans App Store Connect > votre app > Informations générales).
+
+workflows:
+  ios-faitage:
+    name: Faîtage iOS
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: "Faitage ASC Key"
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: fr.faitage.app
+      vars:
+        BUNDLE_ID: "fr.faitage.app"
+        APP_STORE_APPLE_ID: 0000000000
+      node: 20
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Installer les dépendances
+        script: npm ci
+      - name: Ajouter la plateforme iOS si absente
+        script: '[ -d ios ] || npx cap add ios'
+      - name: Générer les icônes et l'écran de démarrage
+        script: npx capacitor-assets generate --ios
+      - name: Synchroniser Capacitor
+        script: npx cap sync ios
+      - name: Installer les pods
+        script: cd ios/App && pod install
+      - name: Numéro de build automatique
+        script: |
+          cd ios/App
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
+          agvtool new-version -all $(($LATEST + 1))
+      - name: Profils de signature
+        script: xcode-project use-profiles
+      - name: Compiler l'IPA
+        script: |
+          xcode-project build-ipa \
+            --workspace "ios/App/App.xcworkspace" \
+            --scheme "App"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        # true = envoi automatique sur TestFlight (test interne) à chaque build réussi.
+        submit_to_testflight: true
+        # Passez à true quand vous voulez envoyer en validation App Store.
+        submit_to_app_store: false

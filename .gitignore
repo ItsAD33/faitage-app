@@ -1,0 +1,14 @@
+# Dépendances
+node_modules/
+
+# Plateforme iOS générée (recréée par `npx cap add ios` sur le Mac de compilation)
+ios/
+
+# Fichiers de build
+build/
+dist/
+www/build/
+
+# Système
+.DS_Store
+*.log

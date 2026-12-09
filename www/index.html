@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Faîtage</title>
+  <style>
+    html,body{height:100%;margin:0;background:#0B1220;color:#C9D2E3;font-family:-apple-system,system-ui,sans-serif}
+    .c{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
+    svg{width:72px;height:72px}
+    p{margin:0;opacity:.8}
+  </style>
+</head>
+<body>
+  <!--
+    Cette page n'est normalement pas vue : l'application charge directement
+    faitage.fr/metre (voir capacitor.config.ts). Elle sert de secours au cas où
+    la configuration du serveur serait retirée.
+  -->
+  <div class="c">
+    <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#0B1220"/><path d="M5 18 16 8l11 10" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 17.5v7h13v-7" fill="none" stroke="#3B82F6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <p>Ouverture de Faîtage…</p>
+  </div>
+  <script>setTimeout(function(){ location.href = 'https://faitage.fr/metre/'; }, 50);</script>
+</body>
+</html>
