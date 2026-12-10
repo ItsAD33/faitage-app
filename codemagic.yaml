@@ -17,9 +17,6 @@ workflows:
     integrations:
       app_store_connect: "Faitage ASC Key"
     environment:
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: fr.faitage.app
       vars:
         BUNDLE_ID: "fr.faitage.app"
         APP_STORE_APPLE_ID: 6845731406
@@ -42,8 +39,12 @@ workflows:
           cd ios/App
           LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
           agvtool new-version -all $(($LATEST + 1))
-      - name: Profils de signature
-        script: xcode-project use-profiles
+      - name: Certificat et profil de signature (création automatique)
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain initialize
+          keychain add-certificates
+          xcode-project use-profiles
       - name: Compiler l'IPA
         script: |
           xcode-project build-ipa \
