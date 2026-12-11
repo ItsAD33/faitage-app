@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import WebKit
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -59,5 +60,64 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     private func handleUserActivity(_ userActivity: NSUserActivity) {
         _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, continue: userActivity, restorationHandler: { _ in })
+    }
+}
+
+// Écran principal : la page web de Faîtage, avec un défilement naturel et le retour par glissement.
+// Déclaré dans Main.storyboard à la place de CAPBridgeViewController (voir codemagic.yaml).
+@objc(FaitageViewController)
+class FaitageViewController: CAPBridgeViewController {
+
+    // WKWebView ne garde qu'une référence faible vers son délégué : il faut le conserver ici.
+    private var filtre: FiltreNavigation?
+
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        guard let vue = webView else { return }
+        vue.scrollView.bounces = true
+        vue.scrollView.decelerationRate = .normal
+        vue.allowsBackForwardNavigationGestures = true
+        if let origine = vue.navigationDelegate as? WebViewDelegationHandler {
+            let f = FiltreNavigation(origine)
+            filtre = f
+            vue.navigationDelegate = f
+        }
+    }
+}
+
+// Capacitor affiche l'écran « Pas de connexion » au moindre chargement interrompu, même quand il est
+// seulement remplacé par un autre (double appui, redirection). Ces faux échecs sont ignorés ici ;
+// tout le reste est transmis à Capacitor sans changement.
+class FiltreNavigation: NSObject, WKNavigationDelegate {
+
+    private let origine: WebViewDelegationHandler
+
+    init(_ origine: WebViewDelegationHandler) {
+        self.origine = origine
+        super.init()
+    }
+
+    private func fauxEchec(_ error: Error) -> Bool {
+        let e = error as NSError
+        if e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled { return true }
+        return e.domain == "WebKitErrorDomain" && e.code == 102
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if fauxEchec(error) { return }
+        origine.webView(webView, didFail: navigation, withError: error)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if fauxEchec(error) { return }
+        origine.webView(webView, didFailProvisionalNavigation: navigation, withError: error)
+    }
+
+    override func responds(to aSelector: Selector!) -> Bool {
+        return super.responds(to: aSelector) || origine.responds(to: aSelector)
+    }
+
+    override func forwardingTarget(for aSelector: Selector!) -> Any? {
+        return origine.responds(to: aSelector) ? origine : nil
     }
 }
