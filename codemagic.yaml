@@ -36,6 +36,10 @@ workflows:
         script: npx cap sync ios
       - name: Installer les pods
         script: cd ios/App && pod install
+      - name: Régler la cible iOS minimale (iOS 15)
+        script: |
+          sed -i '' -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g" ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g" ios/App/Pods/Pods.xcodeproj/project.pbxproj
       - name: Numéro de build automatique
         script: |
           cd ios/App
