@@ -25,7 +25,7 @@ workflows:
       cocoapods: default
     scripts:
       - name: Installer les dépendances
-        script: npm ci
+        script: npm install
       - name: Ajouter la plateforme iOS si absente
         script: '[ -d ios ] || npx cap add ios'
       - name: Générer les icônes et l'écran de démarrage
