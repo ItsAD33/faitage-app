@@ -104,6 +104,7 @@ class FaitageViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(FaitageGoogle())
+        bridge?.registerPluginInstance(FaitageApple())
         guard let vue = webView else { return }
         // Pas de rebond : la barre d'onglets reste collée en bas, sans laisser voir le fond de l'app.
         vue.scrollView.bounces = false
@@ -256,5 +257,67 @@ class FaitageGoogle: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresentatio
             }
             call.resolve(["credential": jeton])
         }.resume()
+    }
+}
+
+// Connexion avec Apple : fenêtre d'iOS. Le jeton signé par Apple est remis à la page faitage.fr,
+// qui le fait vérifier par le serveur avant d'ouvrir la session.
+@objc(FaitageApple)
+class FaitageApple: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+
+    let identifier = "FaitageApple"
+    let jsName = "FaitageApple"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "connecter", returnType: CAPPluginReturnPromise)
+    ]
+
+    private var appel: CAPPluginCall?
+    private var fenetre: ASAuthorizationController?
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+        return self.bridge?.webView?.window ?? ASPresentationAnchor()
+    }
+
+    @objc func connecter(_ call: CAPPluginCall) {
+        guard let defi = call.getString("defi"), !defi.isEmpty else {
+            call.reject("Connexion Apple indisponible.", "CONFIG")
+            return
+        }
+        DispatchQueue.main.async {
+            let demande = ASAuthorizationAppleIDProvider().createRequest()
+            demande.requestedScopes = [.fullName, .email]
+            demande.nonce = defi
+            let c = ASAuthorizationController(authorizationRequests: [demande])
+            c.delegate = self
+            c.presentationContextProvider = self
+            self.appel = call
+            self.fenetre = c
+            c.performRequests()
+        }
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        let call = appel
+        appel = nil
+        fenetre = nil
+        guard let identite = authorization.credential as? ASAuthorizationAppleIDCredential,
+              let donnees = identite.identityToken,
+              let jeton = String(data: donnees, encoding: .utf8) else {
+            call?.reject("Apple n'a pas confirmé la connexion. Réessayez.", "REFUS")
+            return
+        }
+        let nom = [identite.fullName?.givenName, identite.fullName?.familyName].compactMap { $0 }.joined(separator: " ")
+        call?.resolve(["credential": jeton, "nom": nom])
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        let call = appel
+        appel = nil
+        fenetre = nil
+        if let e = error as? ASAuthorizationError, e.code == .canceled {
+            call?.reject("Connexion annulée.", "ANNULE")
+            return
+        }
+        call?.reject("Connexion Apple impossible pour le moment. Réessayez.", "REFUS")
     }
 }

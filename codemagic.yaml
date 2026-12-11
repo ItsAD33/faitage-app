@@ -63,6 +63,14 @@ workflows:
           PLIST="ios/App/App/Info.plist"
           /usr/libexec/PlistBuddy -c "Delete :NSLocationWhenInUseUsageDescription" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string Votre position sert à centrer la carte sur le chantier où vous vous trouvez, pour mesurer le toit sans taper son adresse." "$PLIST"
+      - name: Connexion avec Apple et format iPhone
+        script: |
+          cp ios-overrides/App.entitlements ios/App/App/App.entitlements
+          PROJ="ios/App/App.xcodeproj/project.pbxproj"
+          sed -i '' 's#PRODUCT_BUNDLE_IDENTIFIER = fr.faitage.app;#PRODUCT_BUNDLE_IDENTIFIER = fr.faitage.app; CODE_SIGN_ENTITLEMENTS = App/App.entitlements;#' "$PROJ"
+          sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/' "$PROJ"
+          grep -q 'CODE_SIGN_ENTITLEMENTS' "$PROJ"
+          grep -q 'TARGETED_DEVICE_FAMILY = 1;' "$PROJ"
       - name: Numéro de build automatique
         script: |
           cd ios/App
