@@ -1,6 +1,8 @@
 import UIKit
 import Capacitor
 import WebKit
+import AuthenticationServices
+import CryptoKit
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -73,6 +75,7 @@ class FaitageViewController: CAPBridgeViewController {
 
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
+        bridge?.registerPluginInstance(FaitageGoogle())
         guard let vue = webView else { return }
         vue.scrollView.bounces = true
         vue.scrollView.decelerationRate = .normal
@@ -119,5 +122,110 @@ class FiltreNavigation: NSObject, WKNavigationDelegate {
 
     override func forwardingTarget(for aSelector: Selector!) -> Any? {
         return origine.responds(to: aSelector) ? origine : nil
+    }
+}
+
+// Connexion Google : fenêtre sécurisée d'iOS (Google refuse les pages web intégrées aux apps).
+// Échange standard « code + PKCE », sans secret dans l'app. Le jeton d'identité obtenu est remis à la page
+// faitage.fr, qui le fait vérifier par le serveur avant d'ouvrir la session.
+@objc(FaitageGoogle)
+class FaitageGoogle: CAPPlugin, CAPBridgedPlugin, ASWebAuthenticationPresentationContextProviding {
+
+    let identifier = "FaitageGoogle"
+    let jsName = "FaitageGoogle"
+    let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "connecter", returnType: CAPPluginReturnPromise)
+    ]
+
+    private var session: ASWebAuthenticationSession?
+
+    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        return self.bridge?.webView?.window ?? ASPresentationAnchor()
+    }
+
+    private func alea() -> String {
+        // deux identifiants aléatoires du système : 64 caractères
+        return (UUID().uuidString + UUID().uuidString).replacingOccurrences(of: "-", with: "").lowercased()
+    }
+
+    @objc func connecter(_ call: CAPPluginCall) {
+        let client = call.getString("clientId") ?? ""
+        let suffixe = ".apps.googleusercontent.com"
+        guard client.range(of: "^[0-9]+-[a-z0-9]+\\.apps\\.googleusercontent\\.com$", options: .regularExpression) != nil else {
+            call.reject("Connexion Google indisponible.", "CONFIG")
+            return
+        }
+        let schema = "com.googleusercontent.apps." + String(client.dropLast(suffixe.count))
+        let retour = schema + ":/oauth2redirect"
+        let secret = alea()
+        let etat = alea()
+        let empreinte = Data(SHA256.hash(data: Data(secret.utf8))).base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+
+        var adresse = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
+        adresse.queryItems = [
+            URLQueryItem(name: "client_id", value: client),
+            URLQueryItem(name: "redirect_uri", value: retour),
+            URLQueryItem(name: "response_type", value: "code"),
+            URLQueryItem(name: "scope", value: "openid email profile"),
+            URLQueryItem(name: "prompt", value: "select_account"),
+            URLQueryItem(name: "code_challenge", value: empreinte),
+            URLQueryItem(name: "code_challenge_method", value: "S256"),
+            URLQueryItem(name: "state", value: etat)
+        ]
+        guard let url = adresse.url else {
+            call.reject("Connexion Google indisponible.", "CONFIG")
+            return
+        }
+
+        DispatchQueue.main.async {
+            let s = ASWebAuthenticationSession(url: url, callbackURLScheme: schema) { [weak self] reponse, erreur in
+                self?.session = nil
+                if let e = erreur as? ASWebAuthenticationSessionError, e.code == .canceledLogin {
+                    call.reject("Connexion annulée.", "ANNULE")
+                    return
+                }
+                let champs = reponse.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
+                let lire: (String) -> String? = { nom in champs.first(where: { $0.name == nom })?.value }
+                guard let code = lire("code"), lire("state") == etat else {
+                    call.reject("Google n'a pas confirmé la connexion. Réessayez.", "REFUS")
+                    return
+                }
+                self?.echanger(code: code, client: client, retour: retour, secret: secret, call: call)
+            }
+            s.presentationContextProvider = self
+            self.session = s
+            if !s.start() {
+                self.session = nil
+                call.reject("La fenêtre Google n'a pas pu s'ouvrir. Réessayez.", "FENETRE")
+            }
+        }
+    }
+
+    private func echanger(code: String, client: String, retour: String, secret: String, call: CAPPluginCall) {
+        var corps = URLComponents()
+        corps.queryItems = [
+            URLQueryItem(name: "client_id", value: client),
+            URLQueryItem(name: "code", value: code),
+            URLQueryItem(name: "code_verifier", value: secret),
+            URLQueryItem(name: "grant_type", value: "authorization_code"),
+            URLQueryItem(name: "redirect_uri", value: retour)
+        ]
+        var demande = URLRequest(url: URL(string: "https://oauth2.googleapis.com/token")!)
+        demande.httpMethod = "POST"
+        demande.timeoutInterval = 20
+        demande.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        demande.httpBody = (corps.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B").data(using: .utf8)
+        URLSession.shared.dataTask(with: demande) { donnees, _, _ in
+            guard let donnees = donnees,
+                  let objet = try? JSONSerialization.jsonObject(with: donnees) as? [String: Any],
+                  let jeton = objet["id_token"] as? String else {
+                call.reject("Google n'a pas confirmé la connexion. Réessayez.", "REFUS")
+                return
+            }
+            call.resolve(["credential": jeton])
+        }.resume()
     }
 }
