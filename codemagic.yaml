@@ -58,8 +58,8 @@ workflows:
           /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneStoryboardFile string Main" "$PLIST"
       - name: Écran principal Faîtage et autorisation de localisation
         script: |
-          sed -i '' 's/customClass="CAPBridgeViewController" customModule="Capacitor"/customClass="FaitageViewController"/' ios/App/App/Base.lproj/Main.storyboard
-          grep -q 'customClass="FaitageViewController"' ios/App/App/Base.lproj/Main.storyboard
+          sed -i '' 's/customClass="CAPBridgeViewController" customModule="Capacitor"/customClass="FaitageConteneur"/' ios/App/App/Base.lproj/Main.storyboard
+          grep -q 'customClass="FaitageConteneur"' ios/App/App/Base.lproj/Main.storyboard
           PLIST="ios/App/App/Info.plist"
           /usr/libexec/PlistBuddy -c "Delete :NSLocationWhenInUseUsageDescription" "$PLIST" 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string Votre position sert à centrer la carte sur le chantier où vous vous trouvez, pour mesurer le toit sans taper son adresse." "$PLIST"

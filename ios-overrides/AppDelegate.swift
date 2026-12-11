@@ -65,8 +65,36 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-// Écran principal : la page web de Faîtage, avec un défilement naturel et le retour par glissement.
+// Cadre de l'app : bande sombre sous l'heure et la batterie, puis la page jusqu'au bord bas de l'écran.
+// La page gère elle-même la zone de la barre d'accueil (env(safe-area-inset-bottom)) : rien de noir en bas.
 // Déclaré dans Main.storyboard à la place de CAPBridgeViewController (voir codemagic.yaml).
+@objc(FaitageConteneur)
+class FaitageConteneur: UIViewController {
+
+    private let page = FaitageViewController()
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 10.0 / 255.0, green: 16.0 / 255.0, blue: 32.0 / 255.0, alpha: 1)
+        addChild(page)
+        guard let vuePage = page.view else { return }
+        vuePage.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(vuePage)
+        NSLayoutConstraint.activate([
+            vuePage.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            vuePage.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            vuePage.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            vuePage.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        page.didMove(toParent: self)
+    }
+
+    // L'apparence de la barre d'état reste pilotée par Capacitor.
+    override var childForStatusBarStyle: UIViewController? { return page }
+    override var childForStatusBarHidden: UIViewController? { return page }
+}
+
+// La page web de Faîtage, avec le retour par glissement.
 @objc(FaitageViewController)
 class FaitageViewController: CAPBridgeViewController {
 
@@ -77,7 +105,8 @@ class FaitageViewController: CAPBridgeViewController {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(FaitageGoogle())
         guard let vue = webView else { return }
-        vue.scrollView.bounces = true
+        // Pas de rebond : la barre d'onglets reste collée en bas, sans laisser voir le fond de l'app.
+        vue.scrollView.bounces = false
         vue.scrollView.decelerationRate = .normal
         vue.allowsBackForwardNavigationGestures = true
         if let origine = vue.navigationDelegate as? WebViewDelegationHandler {
