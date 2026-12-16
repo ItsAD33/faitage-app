@@ -98,3 +98,100 @@ workflows:
         submit_to_testflight: true
         # Passez à true quand vous voulez envoyer en validation App Store.
         submit_to_app_store: false
+
+  # ---------------------------------------------------------------------------
+  # Application Android (Google Play). Indépendant du workflow iOS ci-dessus.
+  # Produit un fichier .aab signé avec la clé d'envoi (upload key) de l'utilisateur,
+  # à envoyer sur la Play Console. Voir README-android.md.
+  # Avant le premier lancement, dans Codemagic :
+  #   Team settings > codemagic.yaml settings > Code signing identities > Android keystores :
+  #   envoyer le fichier .jks créé par l'utilisateur, avec la référence exacte "faitage_upload".
+  # ---------------------------------------------------------------------------
+  android-faitage:
+    name: Faîtage Android
+    instance_type: linux_x2
+    max_build_duration: 45
+    environment:
+      android_signing:
+        - faitage_upload
+      vars:
+        PACKAGE_NAME: "fr.faitage.app"
+      node: 22
+      java: 21
+    scripts:
+      - name: Capacitor 8 pour Android (Google Play exige Android 16, API 36)
+        script: |
+          # Le dépôt reste en Capacitor 6 pour l'app iOS. Seule cette compilation Android passe en Capacitor 8,
+          # la première version qui vise l'API 36 exigée par Google Play pour les nouvelles apps.
+          npm pkg delete "dependencies.@capacitor/ios"
+          for p in core android app browser geolocation network share splash-screen status-bar; do
+            npm pkg set "dependencies.@capacitor/$p=^8.0.0"
+          done
+          npm pkg set "devDependencies.@capacitor/cli=^8.0.0"
+          npm install --legacy-peer-deps
+          npx cap --version
+      - name: Ajouter la plateforme Android
+        script: '[ -d android ] || npx cap add android'
+      - name: Générer l'icône et l'écran de démarrage
+        script: npx capacitor-assets generate --android --assetPath resources-android
+      - name: Synchroniser Capacitor
+        script: npx cap sync android
+      - name: Code natif Faîtage (cadre, connexion Google, PDF) et autorisation de localisation
+        script: |
+          D=android/app/src/main
+          cp android-overrides/MainActivity.java "$D/java/fr/faitage/app/MainActivity.java"
+          cp android-overrides/FaitageGoogle.java "$D/java/fr/faitage/app/FaitageGoogle.java"
+          mkdir -p "$D/res/xml"
+          cp android-overrides/file_paths.xml "$D/res/xml/file_paths.xml"
+          M="$D/AndroidManifest.xml"
+          grep -q 'ACCESS_FINE_LOCATION' "$M" || sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />#' "$M"
+          grep -q 'ACCESS_FINE_LOCATION' "$M"
+          grep -q 'targetSdkVersion = 36' android/variables.gradle
+          cat >> android/app/build.gradle <<'EOF'
+
+          // Faîtage : connexion Google native (Credential Manager)
+          dependencies {
+              implementation "androidx.credentials:credentials:1.5.0"
+              implementation "androidx.credentials:credentials-play-services-auth:1.5.0"
+              implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
+          }
+          EOF
+      - name: Signature (clé d'envoi) et numéro de version
+        script: |
+          cat >> android/app/build.gradle <<'EOF'
+
+          // Faîtage : signature avec la clé d'envoi de l'utilisateur (fournie par Codemagic), numéro de version automatique
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("CM_KEYSTORE_PATH"))
+                      storePassword System.getenv("CM_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("CM_KEY_ALIAS")
+                      keyPassword System.getenv("CM_KEY_PASSWORD")
+                  }
+              }
+              defaultConfig {
+                  versionCode 100 + Integer.parseInt(System.getenv("BUILD_NUMBER") ?: "1")
+                  versionName "1.0"
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                  }
+              }
+          }
+          EOF
+      - name: Compiler l'AAB (Google Play) et l'APK (test sur téléphone)
+        script: |
+          cd android
+          chmod +x gradlew
+          ./gradlew bundleRelease assembleRelease
+    artifacts:
+      - android/app/build/outputs/bundle/release/*.aab
+      - android/app/build/outputs/apk/release/*.apk
+    # Le tout premier .aab s'envoie à la main sur la Play Console (Google l'exige).
+    # Ensuite, l'envoi automatique pourra être activé avec un compte de service Google Play :
+    # publishing:
+    #   google_play:
+    #     credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+    #     track: alpha

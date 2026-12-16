@@ -17,6 +17,13 @@
     "backgroundColor": "#FFFFFF",
     "limitsNavigationsToAppBoundDomains": false
   },
+  "android": {
+    "appendUserAgent": "FaitageApp/1",
+    "backgroundColor": "#0A1020",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
   "plugins": {
     "SplashScreen": {
       "launchShowDuration": 1200,
@@ -26,6 +33,10 @@
     "StatusBar": {
       "style": "DARK",
       "backgroundColor": "#0B1220"
+    },
+    "SystemBars": {
+      "insetsHandling": "disable",
+      "style": "DARK"
     }
   }
 }

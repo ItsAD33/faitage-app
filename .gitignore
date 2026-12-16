@@ -4,6 +4,13 @@ node_modules/
 # Plateforme iOS générée (recréée par `npx cap add ios` sur le Mac de compilation)
 ios/
 
+# Plateforme Android générée (recréée par `npx cap add android` sur Codemagic)
+android/
+
+# Clé de signature Android : JAMAIS dans le dépôt
+*.jks
+*.keystore
+
 # Fichiers de build
 build/
 dist/
