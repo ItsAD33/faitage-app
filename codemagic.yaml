@@ -101,6 +101,7 @@ workflows:
 
   # ---------------------------------------------------------------------------
   # Application Android (Google Play). Indépendant du workflow iOS ci-dessus.
+  # Compilé sur le Mac de l offre gratuite Codemagic (Linux n y est pas inclus) : commandes compatibles macOS.
   # Produit un fichier .aab signé avec la clé d'envoi (upload key) de l'utilisateur,
   # à envoyer sur la Play Console. Voir README-android.md.
   # Avant le premier lancement, dans Codemagic :
@@ -109,7 +110,7 @@ workflows:
   # ---------------------------------------------------------------------------
   android-faitage:
     name: Faîtage Android
-    instance_type: linux_x2
+    instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
       android_signing:
@@ -144,7 +145,7 @@ workflows:
           mkdir -p "$D/res/xml"
           cp android-overrides/file_paths.xml "$D/res/xml/file_paths.xml"
           M="$D/AndroidManifest.xml"
-          grep -q 'ACCESS_FINE_LOCATION' "$M" || sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />#' "$M"
+          grep -q 'ACCESS_FINE_LOCATION' "$M" || perl -pi -e 's#(<uses-permission android:name="android.permission.INTERNET" />)#$1\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />#' "$M"
           grep -q 'ACCESS_FINE_LOCATION' "$M"
           grep -q 'targetSdkVersion = 36' android/variables.gradle
           cat >> android/app/build.gradle <<'EOF'
