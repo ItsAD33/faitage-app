@@ -6,7 +6,6 @@ changez sur le site arrive aussitôt dans l'app Android. Elle est compilée dans
 
 Ce que contient l'app Android :
 - identifiant `fr.faitage.app`, nom « Faîtage », icône et écran de démarrage bleu nuit ;
-- le bouton **« Mesurer le toit où je suis »** (GPS du téléphone) ;
 - la **connexion Google** native (fenêtre « Se connecter avec Google » d'Android) ;
 - « Enregistrer le PDF » ouvre le partage d'Android (e-mail, WhatsApp, Drive…) ;
 - **aucun achat** : comme sur iPhone, l'abonnement se prend seulement sur le site. Le site masque
@@ -103,8 +102,7 @@ copie sur une clé USB.)
 
 - Données collectées : **oui**. Chiffrées pendant le transfert : **oui**. Les utilisateurs
   peuvent demander la suppression : **oui**.
-- **Position** (approximative et précise) : collectée, **facultative**, pour les
-  *fonctionnalités de l'appli* (mesurer le toit où l'on se trouve). Non partagée.
+- **Position** : **non** (l'app ne demande jamais la localisation du téléphone).
 - **Informations personnelles → Adresse e-mail et Nom** : collectés, obligatoires, pour la
   *gestion du compte* et les *fonctionnalités de l'appli*. Non partagés.
 - **Activité dans l'appli → Autre contenu généré par l'utilisateur** (adresses de chantiers,
@@ -139,9 +137,6 @@ CE QUE VOUS OBTENEZ
 • Les hauteurs à l'égout et au faîtage
 • La liste des matériaux et les quantités
 • Le plan de la toiture et la précision de la mesure
-
-SUR LE CHANTIER
-Touchez « Mesurer le toit où je suis » : le GPS du téléphone trouve le bâtiment où vous êtes.
 
 POUR LE DEVIS
 Corrigez un pan si besoin, choisissez vos matériaux et préparez votre devis. Le rapport s'enregistre en PDF et s'envoie au client en un geste.

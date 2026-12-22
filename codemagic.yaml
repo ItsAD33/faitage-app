@@ -125,7 +125,9 @@ workflows:
           # Le dépôt reste en Capacitor 6 pour l'app iOS. Seule cette compilation Android passe en Capacitor 8,
           # la première version qui vise l'API 36 exigée par Google Play pour les nouvelles apps.
           npm pkg delete "dependencies.@capacitor/ios"
-          for p in core android app browser geolocation network share splash-screen status-bar; do
+          # Pas de localisation dans l'app Android : ni module GPS, ni autorisation demandée.
+          npm pkg delete "dependencies.@capacitor/geolocation"
+          for p in core android app browser network share splash-screen status-bar; do
             npm pkg set "dependencies.@capacitor/$p=^8.0.0"
           done
           npm pkg set "devDependencies.@capacitor/cli=^8.0.0"
@@ -137,16 +139,14 @@ workflows:
         script: npx capacitor-assets generate --android --assetPath resources-android
       - name: Synchroniser Capacitor
         script: npx cap sync android
-      - name: Code natif Faîtage (cadre, connexion Google, PDF) et autorisation de localisation
+      - name: Code natif Faîtage (cadre, connexion Google, PDF)
         script: |
           D=android/app/src/main
           cp android-overrides/MainActivity.java "$D/java/fr/faitage/app/MainActivity.java"
           cp android-overrides/FaitageGoogle.java "$D/java/fr/faitage/app/FaitageGoogle.java"
           mkdir -p "$D/res/xml"
           cp android-overrides/file_paths.xml "$D/res/xml/file_paths.xml"
-          M="$D/AndroidManifest.xml"
-          grep -q 'ACCESS_FINE_LOCATION' "$M" || perl -pi -e 's#(<uses-permission android:name="android.permission.INTERNET" />)#$1\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-feature android:name="android.hardware.location.gps" android:required="false" />#' "$M"
-          grep -q 'ACCESS_FINE_LOCATION' "$M"
+          if grep -q "ACCESS_FINE_LOCATION" "$D/AndroidManifest.xml"; then echo "Localisation encore demandee"; exit 1; fi
           grep -q 'targetSdkVersion = 36' android/variables.gradle
           cat >> android/app/build.gradle <<'EOF'
 
